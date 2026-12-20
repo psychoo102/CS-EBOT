@@ -1055,6 +1055,10 @@ void Bot::NewRound(void)
 // base code courtesy of Lazy (from bots-united forums!)
 void Bot::Kill(void)
 {
+	// ZM+EXP: stuck time is reset only on a new round; a bot respawned mid-round (ZP deathmatch)
+	// kept m_stuckTime > 45 and killed itself again right away, in a loop
+	ResetStuck();
+
 	if (!g_engfuncs.pfnCreateNamedEntity)
 		return;
 
