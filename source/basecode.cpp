@@ -244,6 +244,7 @@ bool Bot::CheckReachable(void)
 
 			int16_t movePoint = 0;
 			bool pathNeedsJump = false;
+			bool onPath = false; // no path to the enemy is not a short path
 			const int16_t destIndex = nearest;
 
 			if (IsValidWaypoint(destIndex))
@@ -252,6 +253,7 @@ bool Bot::CheckReachable(void)
 					m_isEnemyReachable = true;
 				else if (m_navNode.HasNext() && m_navNode.Last() == destIndex)
 				{
+					onPath = true;
 					Path* path;
 					int16_t i, j, fromIndex, toIndex;
 					const int16_t length = cmin(m_navNode.Length(), static_cast<int16_t>(99));
@@ -285,7 +287,7 @@ bool Bot::CheckReachable(void)
 				}
 			}
 
-			if (!pathNeedsJump && ((m_enemyDistance < 150.0f && movePoint <= 4) || movePoint <= 2))
+			if (!pathNeedsJump && ((m_enemyDistance < 150.0f && movePoint <= 4) || (onPath && movePoint <= 2)))
 				m_isEnemyReachable = true;
 
 			return m_isEnemyReachable;
@@ -924,7 +926,7 @@ void Bot::CheckSlowThink(void)
 
 	// m_waypointDistance is measured when the waypoint gets picked, almost zero if we stood on it. without a
 	// lower limit every step counted as leaving the path: it was dropped and the bot walked back, forever
-	if ((pev->origin - m_waypointOrigin).GetLengthSquared() > cmaxf(m_waypointDistance * 2.0f, squaredf(96.0f)))
+	if ((pev->origin - m_waypointOrigin).GetLengthSquared() > cmaxf(m_waypointDistance * 2.0f, squaredf(96.0f)) || (m_navNode.IsEmpty() && IsValidWaypoint(m_currentWaypointIndex) && (pev->origin - m_waypoint.origin).GetLengthSquared() > squaredf(256.0f)))
 	{
 		m_currentWaypointIndex = -1;
 		FindWaypoint();

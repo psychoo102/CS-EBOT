@@ -801,6 +801,7 @@ public:
 	void CheckStuck(const Vector &directionNormal, const float finterval);
 	void ResetStuck(void);
 	void DeclineWaypoint(const int16_t index);
+	bool TakePath(void);
 	void CheckQueue(void);
 	void SearchHumans(void);
 	void ResetCollideState(void);

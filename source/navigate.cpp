@@ -2076,6 +2076,41 @@ void AsyncPathfinder::ThreadFunc(void* arg)
 	}
 }
 
+// takes the path the other thread has found for us, false when there is none and it has to be requested
+bool Bot::TakePath(void)
+{
+	if (!g_asyncPathfinder.IsPathReady(m_index))
+		return false;
+
+	CArray<int16_t> path = g_asyncPathfinder.GetPath(m_index);
+	if (path.IsEmpty())
+	{
+		// no way around the declined waypoint: allow it again
+		m_lastDeclineWaypoint = -1;
+		m_navNode.Clear();
+		return true;
+	}
+
+	// nobody has asked for the result for a while (chasing a visible enemy, respawn...) and we are
+	// somewhere else now: following it from here would mean standing at a waypoint of another room
+	if (path[0] != m_currentWaypointIndex && (g_waypoint->GetPath(path[0])->origin - pev->origin).GetLengthSquared() > squaredf(256.0f))
+		return false;
+
+	if (m_navNode.Init(path.Size()))
+	{
+		for (int i = 0; i < path.Size(); ++i)
+			m_navNode.Add(path[i]);
+
+		if (m_navNode.HasNext() && (g_waypoint->GetPath(m_navNode.Next())->origin - pev->origin).GetLengthSquared() < (g_waypoint->GetPath(m_navNode.Next())->origin - g_waypoint->GetPath(m_navNode.First())->origin).GetLengthSquared())
+			m_navNode.Shift();
+
+		if (!m_navNode.IsEmpty())
+			ChangeWptIndex(m_navNode.First());
+	}
+
+	return true;
+}
+
 // this function finds a path from srcIndex to destIndex
 void Bot::FindPath(int16_t &srcIndex, int16_t &destIndex)
 {
@@ -2096,32 +2131,8 @@ void Bot::FindPath(int16_t &srcIndex, int16_t &destIndex)
 
 	const bool isHumanCampPath = !m_isZombieBot && (destIndex == m_zhCampPointIndex || destIndex == m_myMeshWaypoint);
 
-	if (g_asyncPathfinder.IsPathReady(m_index))
-	{
-		CArray<int16_t> path = g_asyncPathfinder.GetPath(m_index);
-		if (!path.IsEmpty())
-		{
-			if (m_navNode.Init(path.Size()))
-			{
-				for (int i = 0; i < path.Size(); ++i)
-					m_navNode.Add(path[i]);
-
-				if (m_navNode.HasNext() && (g_waypoint->GetPath(m_navNode.Next())->origin - pev->origin).GetLengthSquared() < (g_waypoint->GetPath(m_navNode.Next())->origin - g_waypoint->GetPath(m_navNode.First())->origin).GetLengthSquared())
-					m_navNode.Shift();
-
-				if (!m_navNode.IsEmpty())
-					ChangeWptIndex(m_navNode.First());
-			}
-		}
-		else
-		{
-			// no way around the declined waypoint: allow it again
-			m_lastDeclineWaypoint = -1;
-			m_navNode.Clear();
-		}
-
+	if (TakePath())
 		return;
-	}
 
 	if (!m_isZombieBot)
 	{
@@ -2207,32 +2218,8 @@ void Bot::FindShortestPath(int16_t &srcIndex, int16_t &destIndex)
 
 	const bool isHumanCampPath = !m_isZombieBot && (destIndex == m_zhCampPointIndex || destIndex == m_myMeshWaypoint);
 
-	if (g_asyncPathfinder.IsPathReady(m_index))
-	{
-		CArray<int16_t> path = g_asyncPathfinder.GetPath(m_index);
-		if (!path.IsEmpty())
-		{
-			if (m_navNode.Init(path.Size()))
-			{
-				for (int i = 0; i < path.Size(); ++i)
-					m_navNode.Add(path[i]);
-
-				if (m_navNode.HasNext() && (g_waypoint->GetPath(m_navNode.Next())->origin - pev->origin).GetLengthSquared() < (g_waypoint->GetPath(m_navNode.Next())->origin - g_waypoint->GetPath(m_navNode.First())->origin).GetLengthSquared())
-					m_navNode.Shift();
-
-				if (!m_navNode.IsEmpty())
-					ChangeWptIndex(m_navNode.First());
-			}
-		}
-		else
-		{
-			// no way around the declined waypoint: allow it again
-			m_lastDeclineWaypoint = -1;
-			m_navNode.Clear();
-		}
-
+	if (TakePath())
 		return;
-	}
 
 	g_asyncPathfinder.RequestPath(m_index, srcIndex, destIndex, m_isZombieBot, m_personality, pev->gravity, m_team, isHumanCampPath, m_lastDeclineWaypoint, true);
 }
@@ -2645,8 +2632,10 @@ int16_t Bot::FindWaypoint(void)
 
 		if (!foundOnPath)
 		{
-			if ((!m_isStuck || m_stuckTime < 1.0f)  && g_clients[m_index].wp != m_lastDeclineWaypoint && g_waypoint->Reachable(GetEntity(), g_clients[m_index].wp))
-				index = g_clients[m_index].wp;
+			// for a bot this is its own current waypoint: from far away it would only confirm the old mistake
+			const int16_t known = g_clients[m_index].wp;
+			if ((!m_isStuck || m_stuckTime < 1.0f) && known != m_lastDeclineWaypoint && IsValidWaypoint(known) && (g_waypoint->GetPath(known)->origin - pev->origin).GetLengthSquared() < squaredf(128.0f) && g_waypoint->Reachable(GetEntity(), known))
+				index = known;
 			else
 			{
 				index = g_waypoint->FindNearestToEnt(pev->origin, 2048.0f, GetEntity());
