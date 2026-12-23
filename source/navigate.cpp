@@ -2178,14 +2178,16 @@ void Bot::FindPath(int16_t &srcIndex, int16_t &destIndex)
 void Bot::CheckQueue(void)
 {
 	const float time = engine->GetTime();
-	if ((pev->origin - m_queueOrigin).GetLengthSquared() > squaredf(48.0f) || m_hasEnemiesNear || m_navNode.IsEmpty() || IsOnLadder())
+	if ((pev->origin - m_queueOrigin).GetLengthSquared() > squaredf(48.0f) || (m_hasEnemiesNear && m_isEnemyReachable) || m_navNode.IsEmpty())
 	{
 		m_queueOrigin = pev->origin;
 		m_queueTime = time;
 		return;
 	}
 
-	if (m_queueTime + 3.0f > time)
+	// climbing down may need a while, but nobody hangs on a ladder for long
+	const bool onLadder = IsOnLadder();
+	if (m_queueTime + (onLadder ? 6.0f : 3.0f) > time)
 		return;
 
 	const Vector ahead = (m_waypoint.origin - pev->origin).Normalize2D();
@@ -2203,6 +2205,17 @@ void Bot::CheckQueue(void)
 		m_navNode.Clear();
 		return;
 	}
+
+	// nobody blocks us: the path can't be walked from here (it leads over the ramp we are under, around
+	// a corner...). waypoints count as reached in 2D, so find out where we really are
+	m_queueTime = time;
+	if (onLadder)
+		m_buttons |= IN_JUMP;
+
+	DeclineWaypoint(m_currentWaypointIndex);
+	m_navNode.Clear();
+	m_currentWaypointIndex = -1;
+	FindWaypoint();
 }
 
 void Bot::FindShortestPath(int16_t &srcIndex, int16_t &destIndex)
