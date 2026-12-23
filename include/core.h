@@ -569,6 +569,9 @@ public:
 	int m_waypointStuckCount{0}; // same waypoint stuck counter
 	int16_t m_lastStuckWaypointIndex{-1}; // last waypoint we stuck at
 	int16_t m_lastDeclineWaypoint{-1}; // last waypoint we declined/blacklisted
+	int16_t m_searchGoal{-1}; // where we are going to look for humans
+	float m_searchGoalTime{0.0f};
+	float m_hearTime{0.0f};
 	float m_repathTime{0.0f}; // next time a stuck bot may look for a new path
 	float m_queueTime{0.0f}; // when we last moved on (zombies waiting in a queue)
 	float m_detourTime{0.0f}; // until then prefer a way around the crowd
@@ -799,6 +802,7 @@ public:
 	void ResetStuck(void);
 	void DeclineWaypoint(const int16_t index);
 	void CheckQueue(void);
+	void SearchHumans(void);
 	void ResetCollideState(void);
 	void IgnoreCollisionShortly(void);
 	void DoWaypointNav(void);

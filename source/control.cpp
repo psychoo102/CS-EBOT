@@ -958,6 +958,7 @@ void Bot::NewRound(void)
 	// clear all allocated path nodes
 	m_navNode.Clear();
 	m_lastDeclineWaypoint = -1;
+	m_searchGoal = -1;
 
 	m_team = GetTeam(GetEntity());
 	m_isAlive = IsAlive(GetEntity());

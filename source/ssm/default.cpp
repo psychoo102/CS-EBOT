@@ -11,7 +11,10 @@ void Bot::DefaultUpdate(void)
 	{
 		m_aimingAtEnemy = false;
 		if (m_isSlowThink)
+		{
 			CheckQueue();
+			SearchHumans();
+		}
 
 		// nearest enemy never resets to nullptr, so bot always know where are alive humans
 		if (IsAlive(m_nearestEnemy) && GetTeam(m_nearestEnemy) != m_team)
@@ -124,8 +127,19 @@ void Bot::DefaultUpdate(void)
 			else
 			{
 				KnifeAttack();
-				int16_t ref = FindGoalZombie();
-				FindPath(m_currentWaypointIndex, ref);
+
+				// the path comes from another thread: keep the goal until it is ready
+				const float time = engine->GetTime();
+				if (!IsValidWaypoint(m_searchGoal) || m_searchGoalTime < time)
+				{
+					m_searchGoal = FindGoalZombie();
+					m_searchGoalTime = time + 2.0f;
+				}
+
+				m_currentGoalIndex = m_searchGoal;
+				FindPath(m_currentWaypointIndex, m_searchGoal);
+				if (!m_navNode.IsEmpty() || m_currentWaypointIndex == m_searchGoal)
+					m_searchGoal = -1;
 			}
 		}
 

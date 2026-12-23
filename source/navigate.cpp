@@ -34,11 +34,89 @@ ConVar ebot_pathfinder_seed_max("ebot_pathfinder_seed_max", "1.1");
 ConVar ebot_helicopter_width("ebot_helicopter_width", "54.0");
 ConVar ebot_use_pathfinding_for_avoid("ebot_use_pathfinding_for_avoid", "1");
 
+// what the zombies know together: the last place a human was seen or heard shooting at, and when
+// each part of the map was visited
+static int16_t g_humanWaypoint = -1;
+static float g_humanTime = 0.0f;
+static float g_visitTime[Const_CrowdCells];
+
+// called about twice a second by every living zombie
+void Bot::SearchHumans(void)
+{
+	const float time = engine->GetTime();
+	g_visitTime[GetCrowdCell(pev->origin)] = time;
+
+	if (m_hasEnemiesNear && !FNullEnt(m_nearestEnemy))
+	{
+		g_humanWaypoint = g_clients[ENTINDEX(m_nearestEnemy) - 1].wp;
+		g_humanTime = time;
+		return;
+	}
+
+	// a zombie that knows its target doesn't have to listen
+	if (m_hearTime > time || (IsAlive(m_nearestEnemy) && GetTeam(m_nearestEnemy) != m_team))
+		return;
+
+	int16_t heard = -1;
+	float nearest = squaredf(2048.0f);
+	for (const auto &client : g_clients)
+	{
+		if (FNullEnt(client.ent) || client.ignore || client.team == m_team || !(client.flags & CFLAG_USED) || !(client.flags & CFLAG_ALIVE))
+			continue;
+
+		if (client.ent->v.flags & FL_NOTARGET || !IsAttacking(client.ent) || !IsValidWaypoint(client.wp))
+			continue;
+
+		// knives are silent
+		if (!cstrncmp(STRING(client.ent->v.viewmodel), "models/v_knife", 14))
+			continue;
+
+		const float distance = (client.origin - pev->origin).GetLengthSquared();
+		if (distance < nearest)
+		{
+			nearest = distance;
+			heard = client.wp;
+		}
+	}
+
+	if (!IsValidWaypoint(heard))
+		return;
+
+	g_humanWaypoint = heard;
+	g_humanTime = time;
+	m_hearTime = time + crandomfloat(3.0f, 5.0f);
+	m_searchGoal = heard;
+	m_searchGoalTime = time + 2.0f;
+	m_navNode.Clear();
+}
+
 int16_t Bot::FindGoalZombie(void)
 {
+	const float time = engine->GetTime();
+	if (IsValidWaypoint(g_humanWaypoint) && g_humanTime <= time && g_humanTime + 20.0f > time && (g_waypoint->m_paths[g_humanWaypoint].origin - pev->origin).GetLengthSquared() > squaredf(256.0f))
+	{
+		m_currentGoalIndex = g_humanWaypoint;
+		return m_currentGoalIndex;
+	}
+
 	if (g_waypoint->m_terrorPoints.IsEmpty())
 	{
-		m_currentGoalIndex =static_cast<int16_t>(crandomint(0, g_numWaypoints - 1));
+		// no trace of them: check a place nobody has been to for a while, rather a near one
+		float best = -999999.0f;
+		for (int i = 0; i < 12; i++)
+		{
+			const int16_t index = static_cast<int16_t>(crandomint(0, g_numWaypoints - 1));
+			const Vector origin = g_waypoint->m_paths[index].origin;
+			const float visited = g_visitTime[GetCrowdCell(origin)];
+			const float age = (visited <= 0.0f || visited > time) ? 90.0f : cminf(time - visited, 90.0f);
+			const float score = age * 20.0f - (origin - pev->origin).GetLength() * 0.3f;
+			if (score > best)
+			{
+				best = score;
+				m_currentGoalIndex = index;
+			}
+		}
+
 		return m_currentGoalIndex;
 	}
 
