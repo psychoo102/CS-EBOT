@@ -1058,7 +1058,8 @@ void Bot::CheckSlowThink(void)
 		if (!m_isZombieBot && IsValidWaypoint(m_zhCampPointIndex) && !g_waypoint->m_zmHmPoints.IsEmpty())
 		{
 			const Path zhPath = g_waypoint->m_paths[m_zhCampPointIndex];
-			if (!(zhPath.flags & WAYPOINT_ZMHMCAMP) && !(zhPath.flags & WAYPOINT_HMCAMPMESH))
+			extern ConVar ebot_human_camp_time; // with a time limit any place may be the goal (CheckCampTime)
+			if (ebot_human_camp_time.GetFloat() <= 0.0f && !(zhPath.flags & WAYPOINT_ZMHMCAMP) && !(zhPath.flags & WAYPOINT_HMCAMPMESH))
 			{
 				m_myMeshWaypoint = -1;
 				m_zhCampPointIndex = -1;

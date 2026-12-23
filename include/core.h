@@ -576,6 +576,8 @@ public:
 	float m_queueTime{0.0f}; // when we last moved on (zombies waiting in a queue)
 	float m_detourTime{0.0f}; // until then prefer a way around the crowd
 	Vector m_queueOrigin{nullvec};
+	Vector m_campOrigin{nullvec}; // where the human has been staying
+	float m_campTime{0.0f}; // since when
 	float m_declineTime{0.0f}; // when the declined waypoint may be used again
 	float m_waypointDistance{0.0f};
 
@@ -803,6 +805,7 @@ public:
 	void DeclineWaypoint(const int16_t index);
 	bool TakePath(void);
 	void CheckQueue(void);
+	void CheckCampTime(void);
 	void SearchHumans(void);
 	void ResetCollideState(void);
 	void IgnoreCollisionShortly(void);

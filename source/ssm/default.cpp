@@ -1,5 +1,7 @@
 #include "../../include/core.h"
 
+extern ConVar ebot_human_camp_time;
+
 void Bot::DefaultStart(void)
 {
 
@@ -165,6 +167,7 @@ void Bot::DefaultUpdate(void)
 				FindEnemyEntities();
 				FindFriendsAndEnemiens();
 			CheckReachable();
+			CheckCampTime();
 
 			// revert the zoom to normal
 			if (!m_hasEnemiesNear && !m_hasEntitiesNear && UsesSniper() && pev->fov != 90.0f)
@@ -248,7 +251,7 @@ void Bot::DefaultUpdate(void)
 			}
 
 			const Path zhPath = g_waypoint->m_paths[m_zhCampPointIndex];
-			if (!(zhPath.flags & WAYPOINT_ZMHMCAMP) && !(zhPath.flags & WAYPOINT_HMCAMPMESH))
+			if (ebot_human_camp_time.GetFloat() <= 0.0f && !(zhPath.flags & WAYPOINT_ZMHMCAMP) && !(zhPath.flags & WAYPOINT_HMCAMPMESH))
 			{
 				m_moveSpeed = pev->maxspeed;
 				m_zhCampPointIndex = -1;

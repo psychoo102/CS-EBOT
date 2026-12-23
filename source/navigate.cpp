@@ -33,6 +33,7 @@ ConVar ebot_pathfinder_seed_min("ebot_pathfinder_seed_min", "0.9");
 ConVar ebot_pathfinder_seed_max("ebot_pathfinder_seed_max", "1.1");
 ConVar ebot_helicopter_width("ebot_helicopter_width", "54.0");
 ConVar ebot_use_pathfinding_for_avoid("ebot_use_pathfinding_for_avoid", "1");
+ConVar ebot_human_camp_time("ebot_human_camp_time", "0");
 
 // what the zombies know together: the last place a human was seen or heard shooting at, and when
 // each part of the map was visited
@@ -2216,6 +2217,74 @@ void Bot::CheckQueue(void)
 	m_navNode.Clear();
 	m_currentWaypointIndex = -1;
 	FindWaypoint();
+}
+
+// ebot_human_camp_time: a human leaves the place after this many seconds and goes to another one (0 = stays)
+void Bot::CheckCampTime(void)
+{
+	const float limit = ebot_human_camp_time.GetFloat();
+	const float time = engine->GetTime();
+	if (limit <= 0.0f || (pev->origin - m_campOrigin).GetLengthSquared() > squaredf(320.0f))
+	{
+		m_campOrigin = pev->origin;
+		m_campTime = time;
+		return;
+	}
+
+	if (m_campTime + limit > time || g_numWaypoints < 1)
+		return;
+
+	// if we are still here after a few seconds (enemies in the way...), try another place
+	m_campTime = time - limit + 4.0f;
+
+	// a few random places, camp points first, the one farthest from the enemies wins
+	int16_t best = -1;
+	float bestDistance = -1.0f;
+	for (int attempt = 0; attempt < 48; attempt++)
+	{
+		const bool campPoint = attempt < 24;
+		if (campPoint && g_waypoint->m_zmHmPoints.IsEmpty())
+			continue;
+
+		if (!campPoint && IsValidWaypoint(best))
+			break;
+
+		const int16_t index = campPoint ? g_waypoint->m_zmHmPoints.Random() : static_cast<int16_t>(crandomint(0, g_numWaypoints - 1));
+		if (!IsValidWaypoint(index) || g_waypoint->m_paths[index].flags & (WAYPOINT_LADDER | WAYPOINT_AVOID))
+			continue;
+
+		const Vector &origin = g_waypoint->m_paths[index].origin;
+		if ((origin - pev->origin).GetLengthSquared() < squaredf(600.0f))
+			continue;
+
+		float enemyDistance = squaredf(8192.0f);
+		for (const Clients &client : g_clients)
+		{
+			if (client.team == m_team || FNullEnt(client.ent) || !IsAlive(client.ent))
+				continue;
+
+			enemyDistance = cminf(enemyDistance, (origin - client.ent->v.origin).GetLengthSquared());
+		}
+
+		if (enemyDistance > bestDistance)
+		{
+			bestDistance = enemyDistance;
+			best = index;
+		}
+	}
+
+	if (!IsValidWaypoint(best))
+		return;
+
+	// drop the path to the old place that may be waiting
+	if (g_asyncPathfinder.IsPathReady(m_index))
+		g_asyncPathfinder.GetPath(m_index);
+
+	m_myMeshWaypoint = -1;
+	m_zhCampPointIndex = best;
+	m_currentGoalIndex = best;
+	m_navNode.Clear();
+	FindPath(m_currentWaypointIndex, m_currentGoalIndex);
 }
 
 void Bot::FindShortestPath(int16_t &srcIndex, int16_t &destIndex)
