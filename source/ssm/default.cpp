@@ -10,6 +10,8 @@ void Bot::DefaultUpdate(void)
 	if (m_isZombieBot)
 	{
 		m_aimingAtEnemy = false;
+		if (m_isSlowThink)
+			CheckQueue();
 
 		// nearest enemy never resets to nullptr, so bot always know where are alive humans
 		if (IsAlive(m_nearestEnemy) && GetTeam(m_nearestEnemy) != m_team)

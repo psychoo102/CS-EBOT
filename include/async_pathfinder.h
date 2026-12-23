@@ -34,6 +34,16 @@ extern ClientCache g_clientCache[33];
 extern BotCache g_botCache[33];
 extern WaypointCache g_waypointCache[Const_MaxWaypoints];
 
+// the map in 192 unit cells (hashed): how many zombies plan to walk through each of them
+constexpr int Const_CrowdCells = 4096;
+inline int GetCrowdCell(const Vector &origin)
+{
+	const uint32_t x = static_cast<uint32_t>(static_cast<int>(origin.x + 16384.0f) / 192);
+	const uint32_t y = static_cast<uint32_t>(static_cast<int>(origin.y + 16384.0f) / 192);
+	const uint32_t z = static_cast<uint32_t>(static_cast<int>(origin.z + 16384.0f) / 192);
+	return static_cast<int>(((x * 73856093u) ^ (y * 19349663u) ^ (z * 83492791u)) % static_cast<uint32_t>(Const_CrowdCells));
+}
+
 // Job structures
 struct PathJob
 {
@@ -47,6 +57,8 @@ struct PathJob
 	bool isHumanCampPath;
 	int16_t lastDeclineWaypoint;
 	bool forceShortest;
+	float avoidCrowd{0.0f}; // extra cost of a cell per zombie already going there, 0 = straight to the enemy
+	uint8_t crowd[Const_CrowdCells];
 
 	// Output path
 	CArray<int16_t> pathResult;
@@ -73,7 +85,7 @@ public:
 	void Start(void);
 	void Stop(void);
 
-	void RequestPath(int botIndex, int16_t srcIndex, int16_t destIndex, bool isZombie, int personality, float gravity, int team, bool isHumanCampPath, int16_t lastDeclineWaypoint, bool forceShortest);
+	void RequestPath(int botIndex, int16_t srcIndex, int16_t destIndex, bool isZombie, int personality, float gravity, int team, bool isHumanCampPath, int16_t lastDeclineWaypoint, bool forceShortest, const uint8_t *crowd = nullptr, float avoidCrowd = 0.0f);
 	bool IsPathReady(int botIndex);
 	CArray<int16_t> GetPath(int botIndex);
 

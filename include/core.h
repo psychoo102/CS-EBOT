@@ -569,6 +569,10 @@ public:
 	int m_waypointStuckCount{0}; // same waypoint stuck counter
 	int16_t m_lastStuckWaypointIndex{-1}; // last waypoint we stuck at
 	int16_t m_lastDeclineWaypoint{-1}; // last waypoint we declined/blacklisted
+	float m_repathTime{0.0f}; // next time a stuck bot may look for a new path
+	float m_queueTime{0.0f}; // when we last moved on (zombies waiting in a queue)
+	float m_detourTime{0.0f}; // until then prefer a way around the crowd
+	Vector m_queueOrigin{nullvec};
 	float m_declineTime{0.0f}; // when the declined waypoint may be used again
 	float m_waypointDistance{0.0f};
 
@@ -794,6 +798,7 @@ public:
 	void CheckStuck(const Vector &directionNormal, const float finterval);
 	void ResetStuck(void);
 	void DeclineWaypoint(const int16_t index);
+	void CheckQueue(void);
 	void ResetCollideState(void);
 	void IgnoreCollisionShortly(void);
 	void DoWaypointNav(void);

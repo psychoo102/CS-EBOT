@@ -1544,7 +1544,7 @@ bool RunAsyncAStar(PathJob* job, CArray<AStar>& waypoints, LocalPriorityQueue& o
 
 	if (ebot_zombies_as_path_cost.GetBool() && !job->isZombie)
 		gcalc = GF_CostHuman;
-	else if (job->personality == Personality::Careful)
+	else if (job->personality == Personality::Careful && !job->isZombie) // zombies spread out by the crowd cost
 		gcalc = GF_CostCareful;
 	else if (job->personality == Personality::Rusher)
 		gcalc = GF_CostRusher;
@@ -1661,7 +1661,11 @@ bool RunAsyncAStar(PathJob* job, CArray<AStar>& waypoints, LocalPriorityQueue& o
 				}
 			}
 
-			float g = currWaypoint->g + ((gcalc(currentIndex, self, flags, job->team, job->gravity, job->isZombie) * crandomfloatfast(seed, min, max)));
+			float cost = gcalc(currentIndex, self, flags, job->team, job->gravity, job->isZombie) * crandomfloatfast(seed, min, max);
+			if (job->avoidCrowd > 0.0f)
+				cost *= 1.0f + job->avoidCrowd * static_cast<float>(cmin(static_cast<int>(job->crowd[GetCrowdCell(gP->m_paths[self].origin)]), 3));
+
+			float g = currWaypoint->g + cost;
 			float f = g + hcalc(self, destIndex);
 
 			AStar *childWaypoint = &waypoints[self];
@@ -1866,7 +1870,7 @@ void AsyncPathfinder::Stop(void)
 	}
 }
 
-void AsyncPathfinder::RequestPath(int botIndex, int16_t srcIndex, int16_t destIndex, bool isZombie, int personality, float gravity, int team, bool isHumanCampPath, int16_t lastDeclineWaypoint, bool forceShortest)
+void AsyncPathfinder::RequestPath(int botIndex, int16_t srcIndex, int16_t destIndex, bool isZombie, int personality, float gravity, int team, bool isHumanCampPath, int16_t lastDeclineWaypoint, bool forceShortest, const uint8_t *crowd, float avoidCrowd)
 {
 	tthread::lock_guard<tthread::mutex> guard(m_mutex);
 	if (!m_running)
@@ -1903,6 +1907,12 @@ void AsyncPathfinder::RequestPath(int botIndex, int16_t srcIndex, int16_t destIn
 	job->isHumanCampPath = isHumanCampPath;
 	job->lastDeclineWaypoint = lastDeclineWaypoint;
 	job->forceShortest = forceShortest;
+	job->avoidCrowd = crowd ? avoidCrowd : 0.0f;
+	if (job->avoidCrowd > 0.0f)
+	{
+		for (int i = 0; i < Const_CrowdCells; i++)
+			job->crowd[i] = crowd[i];
+	}
 	job->completed = false;
 	job->canceled = false;
 
@@ -1971,7 +1981,7 @@ void AsyncPathfinder::ThreadFunc(void* arg)
 		LocalPriorityQueue openList;
 
 		bool success = false;
-		if (job->forceShortest || ebot_force_shortest_path.GetBool() || g_numWaypoints > 2048)
+		if (job->forceShortest || ebot_force_shortest_path.GetBool() || (g_numWaypoints > 2048 && !job->isZombie))
 			success = RunAsyncShortestPath(job, waypoints, openList, job->pathResult);
 		else
 		{
@@ -2035,7 +2045,75 @@ void Bot::FindPath(int16_t &srcIndex, int16_t &destIndex)
 		return;
 	}
 
-	g_asyncPathfinder.RequestPath(m_index, srcIndex, destIndex, m_isZombieBot, m_personality, pev->gravity, m_team, isHumanCampPath, m_lastDeclineWaypoint, false);
+	if (!m_isZombieBot)
+	{
+		g_asyncPathfinder.RequestPath(m_index, srcIndex, destIndex, m_isZombieBot, m_personality, pev->gravity, m_team, isHumanCampPath, m_lastDeclineWaypoint, false);
+		return;
+	}
+
+	// attack from several sides: one third of the zombies takes the shortest way, the others accept
+	// a longer one (up to about 2 or 3 times) when the shortest is already used by other zombies
+	uint8_t crowd[Const_CrowdCells]{};
+	float avoidCrowd = static_cast<float>(m_index % 3) * 0.3f;
+	if (m_detourTime > engine->GetTime())
+		avoidCrowd = 1.5f;
+
+	if (avoidCrowd > 0.0f)
+	{
+		for (const auto &bot : g_botManager->m_bots)
+		{
+			if (!bot || bot == this || !bot->m_isAlive || !bot->m_isZombieBot)
+				continue;
+
+			int last = -1;
+			const int16_t length = bot->m_navNode.Length();
+			for (int16_t i = 0; i < length; i++)
+			{
+				const int16_t index = bot->m_navNode.Get(i);
+				if (!IsValidWaypoint(index))
+					continue;
+
+				const int cell = GetCrowdCell(g_waypoint->m_paths[index].origin);
+				if (cell != last && crowd[cell] < 255)
+					crowd[cell]++;
+
+				last = cell;
+			}
+		}
+	}
+
+	g_asyncPathfinder.RequestPath(m_index, srcIndex, destIndex, m_isZombieBot, m_personality, pev->gravity, m_team, isHumanCampPath, m_lastDeclineWaypoint, false, crowd, avoidCrowd);
+}
+
+// a zombie that waits behind other zombies looks for another way instead of standing in the queue
+void Bot::CheckQueue(void)
+{
+	const float time = engine->GetTime();
+	if ((pev->origin - m_queueOrigin).GetLengthSquared() > squaredf(48.0f) || m_hasEnemiesNear || m_navNode.IsEmpty() || IsOnLadder())
+	{
+		m_queueOrigin = pev->origin;
+		m_queueTime = time;
+		return;
+	}
+
+	if (m_queueTime + 3.0f > time)
+		return;
+
+	const Vector ahead = (m_waypoint.origin - pev->origin).Normalize2D();
+	for (const auto &bot : g_botManager->m_bots)
+	{
+		if (!bot || bot == this || !bot->m_isAlive || !bot->m_isZombieBot)
+			continue;
+
+		const Vector offset = bot->pev->origin - pev->origin;
+		if (offset.GetLengthSquared() > squaredf(96.0f) || (offset.Normalize2D() | ahead) < 0.3f)
+			continue;
+
+		m_queueTime = time + 5.0f; // give the new way a chance
+		m_detourTime = time + 8.0f;
+		m_navNode.Clear();
+		return;
+	}
 }
 
 void Bot::FindShortestPath(int16_t &srcIndex, int16_t &destIndex)
@@ -3209,8 +3287,9 @@ void Bot::CheckStuck(const Vector &directionNormal, const float finterval)
 
 			if (m_stuckTime > 45.0f)
 				Kill();
-			else if (m_stuckTime > 7.0f && m_isSlowThink)
+			else if (m_stuckTime > 7.0f && m_isSlowThink && m_repathTime < time2)
 			{
+				m_repathTime = time2 + 3.0f; // walk the new path for a while before giving up on it too
 				if (IsValidWaypoint(m_currentWaypointIndex))
 					DeclineWaypoint(m_currentWaypointIndex);
 
