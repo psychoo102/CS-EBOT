@@ -569,6 +569,7 @@ public:
 	int m_waypointStuckCount{0}; // same waypoint stuck counter
 	int16_t m_lastStuckWaypointIndex{-1}; // last waypoint we stuck at
 	int16_t m_lastDeclineWaypoint{-1}; // last waypoint we declined/blacklisted
+	float m_declineTime{0.0f}; // when the declined waypoint may be used again
 	float m_waypointDistance{0.0f};
 
 	StuckCause m_stuckCause{STUCK_CAUSE_UNKNOWN}; // stuck kategorisi
@@ -792,6 +793,7 @@ public:
 
 	void CheckStuck(const Vector &directionNormal, const float finterval);
 	void ResetStuck(void);
+	void DeclineWaypoint(const int16_t index);
 	void ResetCollideState(void);
 	void IgnoreCollisionShortly(void);
 	void DoWaypointNav(void);

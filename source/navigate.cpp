@@ -2026,7 +2026,11 @@ void Bot::FindPath(int16_t &srcIndex, int16_t &destIndex)
 			}
 		}
 		else
+		{
+			// no way around the declined waypoint: allow it again
+			m_lastDeclineWaypoint = -1;
 			m_navNode.Clear();
+		}
 
 		return;
 	}
@@ -2065,7 +2069,11 @@ void Bot::FindShortestPath(int16_t &srcIndex, int16_t &destIndex)
 			}
 		}
 		else
+		{
+			// no way around the declined waypoint: allow it again
+			m_lastDeclineWaypoint = -1;
 			m_navNode.Clear();
+		}
 
 		return;
 	}
@@ -2550,6 +2558,14 @@ inline int GetPlayerPriority(edict_t *player)
 		return bot->m_index + 3; // everyone else is ranked by their unique ID (which cannot be zero)
 
 	return 1;
+}
+
+// a waypoint we got stuck at is skipped by the pathfinder only for a while: declined forever, the only
+// doorway of a room would lock the bot in (no path to anywhere, so it just stands there)
+void Bot::DeclineWaypoint(const int16_t index)
+{
+	m_lastDeclineWaypoint = index;
+	m_declineTime = engine->GetTime() + 15.0f;
 }
 
 void Bot::ResetStuck(void)
@@ -3185,10 +3201,7 @@ void Bot::CheckStuck(const Vector &directionNormal, const float finterval)
 				// blacklist trigger: 3+ stucks at same waypoint with significant stuck time
 				if (m_waypointStuckCount >= 3 && m_stuckTime > 7.0f && m_isSlowThink)
 				{
-					m_lastDeclineWaypoint = m_currentWaypointIndex;
-					// NOTE: actual blacklist record (WaypointStuckRecord) should be written
-					// to a BotManager-level or global container here.
-					// The penalty duration would be: m_waypointStuckCount * 15.0f (max 60.0f)
+					DeclineWaypoint(m_currentWaypointIndex);
 				}
 			}
 
@@ -3199,7 +3212,7 @@ void Bot::CheckStuck(const Vector &directionNormal, const float finterval)
 			else if (m_stuckTime > 7.0f && m_isSlowThink)
 			{
 				if (IsValidWaypoint(m_currentWaypointIndex))
-					m_lastDeclineWaypoint = m_currentWaypointIndex;
+					DeclineWaypoint(m_currentWaypointIndex);
 
 				FindWaypoint();
 				FindPath(m_currentWaypointIndex, (!m_isZombieBot && IsValidWaypoint(m_zhCampPointIndex)) ? m_zhCampPointIndex : m_currentGoalIndex);

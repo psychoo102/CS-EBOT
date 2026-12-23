@@ -919,7 +919,12 @@ void Bot::CheckSlowThink(void)
 	CalculatePing();
 
 	const float tempTimer = engine->GetTime();
-	if ((pev->origin - m_waypointOrigin).GetLengthSquared() > (m_waypointDistance * 2.0f))
+	if (m_lastDeclineWaypoint != -1 && m_declineTime < tempTimer)
+		m_lastDeclineWaypoint = -1;
+
+	// m_waypointDistance is measured when the waypoint gets picked, almost zero if we stood on it. without a
+	// lower limit every step counted as leaving the path: it was dropped and the bot walked back, forever
+	if ((pev->origin - m_waypointOrigin).GetLengthSquared() > cmaxf(m_waypointDistance * 2.0f, squaredf(96.0f)))
 	{
 		m_currentWaypointIndex = -1;
 		FindWaypoint();
