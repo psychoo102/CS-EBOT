@@ -423,6 +423,7 @@ public:
 struct NameItem
 {
 	char name[32];
+	bool always; // marked with '!' in names.cfg: this bot is always on the server
 };
 
 struct WeaponSelect

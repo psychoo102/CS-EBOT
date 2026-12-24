@@ -720,7 +720,9 @@ void InitConfig(void)
 				cstrtrim(line);
 				NameItem item;
 
-				cstrncpy(item.name, line, sizeof(item.name));
+				// '!' before a name: this bot is always on the server (added before random names)
+				item.always = (line[0] == '!');
+				cstrncpy(item.name, item.always ? line + 1 : line, sizeof(item.name));
 				g_botNames.Push(item);
 			}
 

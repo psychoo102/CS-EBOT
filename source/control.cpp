@@ -160,6 +160,29 @@ int BotControl::CreateBot(char name[32], int skill, int personality, const int t
 				return true;
 			};
 
+			// names marked with '!' in names.cfg go first, as long as nobody on the server uses them
+			for (int n = 0; n < g_botNames.Size() && !nameUnique; n++)
+			{
+				if (!g_botNames[n].always || !g_botNames[n].name[0])
+					continue;
+
+				bool used = false;
+				for (const auto& client : g_clients)
+				{
+					if (IsValidPlayer(client.ent) && !cstricmp(GetEntityName(client.ent), g_botNames[n].name))
+					{
+						used = true;
+						break;
+					}
+				}
+
+				if (!used)
+				{
+					snprintf(bName, sizeof(bName), "%s", g_botNames[n].name);
+					nameUnique = true;
+				}
+			}
+
 			while (!nameUnique && attempts < 15)
 			{
 				attempts++;
