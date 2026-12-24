@@ -770,14 +770,33 @@ void BotControl::KillAll(const int team)
 // this function removes random bot from server (only ebots)
 void BotControl::RemoveRandom(void)
 {
+	// dead bots go first (nobody notices), then living ones, names marked with '!' in names.cfg last
+	Bot* chosen = nullptr;
+	int chosenRank = 0;
 	for (const auto &bot : m_bots)
 	{
-		if (bot) // is this slot used?
+		if (!bot) // is this slot used?
+			continue;
+
+		int rank = IsAlive(bot->GetEntity()) ? 1 : 0;
+		for (int n = 0; n < g_botNames.Size(); n++)
 		{
-			bot->Kick();
-			break;
+			if (g_botNames[n].always && !cstricmp(GetEntityName(bot->GetEntity()), g_botNames[n].name))
+			{
+				rank = 2;
+				break;
+			}
+		}
+
+		if (!chosen || rank < chosenRank)
+		{
+			chosen = bot;
+			chosenRank = rank;
 		}
 	}
+
+	if (chosen)
+		chosen->Kick();
 }
 
 // this function lists bots currently playing on the server
