@@ -532,29 +532,25 @@ void Bot::DoWaypointNav(void)
 			return;
 	}
 
-	if (m_waypoint.flags & WAYPOINT_CROUCH)
+	// Crouched players with maxspeed below 180 can't get going: friction takes sv_stopspeed (75) * sv_friction (4) = 300
+	// per second and they gain only maxspeed * 0.333 * sv_accelerate (5). Slow zombies crawled at 6 units per second and
+	// never left crouch-only camps after infection. Give them the normal crouching speed.
+	if (pev->flags & FL_DUCKING && IsOnFloor() && !IsOnLadder())
 	{
-		if (pev->flags & FL_DUCKING)
+		const float crouchSpeed = pev->maxspeed * 0.333f;
+		if (pev->maxspeed > 20.0f && pev->velocity.GetLength2D() < crouchSpeed)
 		{
-			if (IsOnFloor())
+			const Vector vel = (m_waypoint.origin - pev->origin).Normalize2D();
+			if (!vel.IsNull())
 			{
-				// bots sometimes slow down when they are crouching... related to the engine bug?
-				const float speed = pev->velocity.GetLength2D();
-				if (speed < (pev->maxspeed * 0.333f))
-				{
-					const Vector vel = (m_waypoint.origin - pev->origin).Normalize2D();
-					if (!vel.IsNull())
-					{
-						const float calcSpeed = cmaxf(speed, 0.333f);
-						pev->velocity.x = vel.x * calcSpeed;
-						pev->velocity.y = vel.y * calcSpeed;
-					}
-				}
+				pev->velocity.x = vel.x * crouchSpeed;
+				pev->velocity.y = vel.y * crouchSpeed;
 			}
 		}
-		else
-			m_duckTime = engine->GetTime() + 1.25f;
 	}
+
+	if (m_waypoint.flags & WAYPOINT_CROUCH && !(pev->flags & FL_DUCKING))
+		m_duckTime = engine->GetTime() + 1.25f;
 
 	// check if we are going through a door...
 	if (g_hasDoors && FNullEnt(m_liftEntity))
