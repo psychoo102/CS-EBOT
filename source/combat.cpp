@@ -100,6 +100,10 @@ void Bot::FindFriendsAndEnemiens(void)
 	if (m_isZombieBot)
 	{
 		const bool needTarget = (!IsAlive(m_nearestEnemy) || GetTeam(m_nearestEnemy) == m_team);
+
+		// wall hack: the nearest human behind walls, used only as a destination when nobody is visible
+		edict_t* hiddenEnemy = nullptr;
+		float hiddenDistance = 999999.0f;
 		for (const Clients& client : g_clients)
 		{
 			if (client.ignore)
@@ -151,8 +155,11 @@ void Bot::FindFriendsAndEnemiens(void)
 
 					if (!CheckVisibility(client.ent))
 					{
-						if (needTarget && ebot_zombie_wall_hack.GetBool())
-							m_nearestEnemy = client.ent;
+						if (distance < hiddenDistance)
+						{
+							hiddenDistance = distance;
+							hiddenEnemy = client.ent;
+						}
 
 						continue;
 					}
@@ -166,6 +173,9 @@ void Bot::FindFriendsAndEnemiens(void)
 				}
 			}
 		}
+
+		if (needTarget && !m_hasEnemiesNear && hiddenEnemy && ebot_zombie_wall_hack.GetBool())
+			m_nearestEnemy = hiddenEnemy;
 	}
 	else
 	{

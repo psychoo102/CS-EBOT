@@ -1,6 +1,7 @@
 #include "../../include/core.h"
 
 extern ConVar ebot_human_camp_time;
+extern ConVar ebot_zombie_wall_hack;
 
 void Bot::DefaultStart(void)
 {
@@ -111,8 +112,8 @@ void Bot::DefaultUpdate(void)
 		{
 			m_isEnemyReachable = false;
 
-			// search other bots to get valid enemy
-			if (m_isSlowThink)
+			// search other bots to get valid enemy (with wall hack every bot picks the human nearest to itself)
+			if (m_isSlowThink && !ebot_zombie_wall_hack.GetBool())
 			{
 				for (auto bot : g_botManager->m_bots)
 				{
