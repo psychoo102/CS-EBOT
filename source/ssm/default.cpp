@@ -17,6 +17,8 @@ void Bot::DefaultUpdate(void)
 		{
 			CheckQueue();
 			SearchHumans();
+			if (AttackSandbag())
+				return;
 		}
 
 		// nearest enemy never resets to nullptr, so bot always know where are alive humans

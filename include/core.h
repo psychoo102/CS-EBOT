@@ -536,6 +536,7 @@ public:
 
 	Vector m_breakableOrigin{nullvec}; // origin of the breakable
 	edict_t *m_breakableEntity{nullptr}; // pointer to breakable entity
+	float m_sandbagTime{0.0f}; // no new sandbag before this time (AttackSandbag)
 	edict_t *m_ignoreEntity{nullptr}; // pointer to entity to ignore
 	edict_t *m_buttonEntity{nullptr}; // pointer to button entity
 
@@ -825,6 +826,7 @@ public:
 	// SSM
 	void DefaultStart(void);
 	void PauseStart(void);
+	bool AttackSandbag(void);
 	void DestroyBreakableStart(void);
 	void ThrowHEStart(void);
 	void ThrowFBStart(void);
