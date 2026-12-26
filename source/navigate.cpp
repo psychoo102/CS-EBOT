@@ -2559,7 +2559,7 @@ void Bot::CheckTouchEntity(edict_t *entity)
 	if (entity->v.health && entity->v.health > 0.0f && entity->v.health < ebot_breakable_health_limit.GetFloat())
 	{
 		// sandbags...
-		if (!m_isZombieBot && FClassnameIs(entity, "amxx_pallets"))
+		if (!m_isZombieBot && (FClassnameIs(entity, "amxx_pallets") || FClassnameIs(entity, "zm_sandbag")))
 			return;
 
 		// check lasermine team...
