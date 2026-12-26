@@ -2543,6 +2543,23 @@ exportc int GetEntityAPI2_Post(DLL_FUNCTIONS* functionTable, int* /*interfaceVer
 	return true;
 }
 
+// the message is handled after the engine has closed it: a reaction may send a message on its own (the new round
+// ends a grenade throw, the bot switches the weapon, that sends an animation), and a message started inside
+// another one is a fatal error ("New message started when msg '35' has not been sent yet")
+exportc int GetEngineFunctions_Post(enginefuncs_t* functionTable, int* /*interfaceVersion*/)
+{
+	cmemset(functionTable, 0, sizeof(enginefuncs_t));
+
+	functionTable->pfnMessageEnd = [](void)
+	{
+		g_netMsg->Execute();
+		g_netMsg->Reset();
+		RETURN_META(MRES_IGNORED);
+	};
+
+	return true;
+}
+
 exportc int GetEngineFunctions(enginefuncs_t* functionTable, int* /*interfaceVersion*/)
 {
 	cmemset(functionTable, 0, sizeof(enginefuncs_t));
@@ -2624,13 +2641,6 @@ exportc int GetEngineFunctions(enginefuncs_t* functionTable, int* /*interfaceVer
 				}
 			}
 
-		RETURN_META(MRES_IGNORED);
-	};
-
-	functionTable->pfnMessageEnd = [](void)
-	{
-		g_netMsg->Execute();
-		g_netMsg->Reset();
 		RETURN_META(MRES_IGNORED);
 	};
 
