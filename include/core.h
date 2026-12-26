@@ -573,6 +573,8 @@ public:
 	int16_t m_searchGoal{-1}; // where we are going to look for humans
 	float m_searchGoalTime{0.0f};
 	float m_hearTime{0.0f};
+	float m_knifeStartTime{0.0f}; // ebot_zombie_reaction_time
+	float m_knifeRangeTime{0.0f};
 	float m_repathTime{0.0f}; // next time a stuck bot may look for a new path
 	float m_queueTime{0.0f}; // when we last moved on (zombies waiting in a queue)
 	float m_detourTime{0.0f}; // until then prefer a way around the crowd

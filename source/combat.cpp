@@ -25,6 +25,7 @@
 #include "../include/core.h"
 
 ConVar ebot_zombie_wall_hack("ebot_zombie_wall_hack", "0");
+ConVar ebot_zombie_reaction_time("ebot_zombie_reaction_time", "0"); // seconds in knife range before the first attack
 ConVar ebot_dark_mode("ebot_dark_mode", "0");
 
 int Bot::GetNearbyFriendsNearPosition(const Vector& origin, const float radius)
@@ -509,6 +510,19 @@ void Bot::KnifeAttack(void)
 			m_duckTime = 0.0f;
 			if (IsOnFloor() && chanceof(15) && pev->origin.z + 150.0f < entityOrigin.z && distanceSkipZ < squaredf(300.0f))
 				m_buttons |= IN_JUMP;
+		}
+
+		// a zombie that has just come close needs a moment, a human reacts too
+		const float reaction = ebot_zombie_reaction_time.GetFloat();
+		if (m_isZombieBot && reaction > 0.0f && entity == m_nearestEnemy)
+		{
+			const float time = engine->GetTime();
+			if (m_knifeRangeTime + 0.5f < time || m_knifeRangeTime > time)
+				m_knifeStartTime = time + crandomfloat(reaction * 0.7f, reaction * 1.3f);
+
+			m_knifeRangeTime = time;
+			if (m_knifeStartTime > time)
+				return;
 		}
 
 		if (kaMode == 1)
